@@ -132,7 +132,7 @@ exit 0
     assert res.returncode == 0, res.stderr
     assert out_iso.exists()
     assert stat.S_IMODE(out_iso.stat().st_mode) == 0o600
-    assert not list((REPO_ROOT / ".local").glob("unattend-src.*"))
+    assert not list(tmp_path.glob("unattend-src.*"))
 
     # Simulated failure removes temp staging & tmp iso
     _write_executable(stub_bin / "xorriso", "#!/usr/bin/env bash\nexit 2\n")
@@ -141,7 +141,7 @@ exit 0
     res_fail = subprocess.run([str(REPO_ROOT / "scripts" / "build-unattend.sh")], env=env, capture_output=True, text=True)
     assert res_fail.returncode != 0
     assert not out_iso2.exists()
-    assert not list((REPO_ROOT / ".local").glob("unattend-src.*"))
+    assert not list(tmp_path.glob("unattend-src.*"))
 
 
 def test_create_vm_preflight_and_dry_run_xml_contract(tmp_path: Path) -> None:
@@ -158,6 +158,8 @@ def test_create_vm_preflight_and_dry_run_xml_contract(tmp_path: Path) -> None:
         (tmp_path / name).write_text("iso", encoding="utf-8")
     msdm = tmp_path / "msdm.bin"
     msdm.write_bytes(b"MSDM")
+    kvm_dev = tmp_path / "kvm"
+    kvm_dev.write_text("", encoding="utf-8")
 
     _write_executable(
         stub_bin / "df",
@@ -213,6 +215,7 @@ XML
             "UNATTEND_ISO": str(tmp_path / "unattend.iso"),
             "LIBVIRT_IMAGE_DIR": str(img_dir),
             "OVMF_DIR": str(ovmf_dir),
+            "KVM_DEVICE": str(kvm_dev),
             "SHARED_DIR": str(shared_dir),
             "ENABLE_MSDM": "1",
             "MSDM_BIN": str(msdm),

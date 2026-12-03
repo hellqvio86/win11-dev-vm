@@ -39,6 +39,7 @@ SHARED_DIR="${SHARED_DIR:-${HOME}/git/winbearable}"
 AUTO_CONFIRM_BOOT="${AUTO_CONFIRM_BOOT:-1}"
 LIBVIRT_IMAGE_DIR="${LIBVIRT_IMAGE_DIR:-/var/lib/libvirt/images}"
 OVMF_DIR="${OVMF_DIR:-/usr/share/edk2/ovmf}"
+KVM_DEVICE="${KVM_DEVICE:-/dev/kvm}"
 
 log_phase() {
   printf '[%s] [create-vm] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
@@ -73,8 +74,8 @@ for cmd in virsh virt-install python3; do
   fi
 done
 
-if [[ ! -e /dev/kvm || ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-  echo "Error: /dev/kvm is missing or not read/write accessible. Check BIOS virtualization and 'kvm' group." >&2
+if [[ ! -e "$KVM_DEVICE" || ! -r "$KVM_DEVICE" || ! -w "$KVM_DEVICE" ]]; then
+  echo "Error: $KVM_DEVICE is missing or not read/write accessible. Check BIOS virtualization and 'kvm' group." >&2
   exit 1
 fi
 

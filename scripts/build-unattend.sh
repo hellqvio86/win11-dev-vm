@@ -23,8 +23,9 @@ for cmd in xorriso python3; do
 done
 
 umask 077
-mkdir -p "$(dirname -- "$UNATTEND_ISO")"
-STAGING_DIR="$(mktemp -d "${REPO_ROOT}/.local/unattend-src.XXXXXX")"
+ISO_DIR="$(dirname -- "$UNATTEND_ISO")"
+mkdir -p "$ISO_DIR"
+STAGING_DIR="$(mktemp -d "${ISO_DIR}/unattend-src.XXXXXX")"
 TMP_ISO="${UNATTEND_ISO}.tmp.$$"
 chmod 700 "$STAGING_DIR"
 
