@@ -13,6 +13,7 @@ ENABLE_RDP="${ENABLE_RDP:-1}"
 ALLOWED_SUBNET="${ALLOWED_SUBNET:-192.168.122.0/24}"
 RUN_WINDOWS_UPDATE="${RUN_WINDOWS_UPDATE:-1}"
 REBOOT_AFTER_BOOTSTRAP="${REBOOT_AFTER_BOOTSTRAP:-1}"
+SSH_PUBKEY="${SSH_PUBKEY:-}"
 
 for cmd in xorriso python3; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -24,18 +25,39 @@ done
 umask 077
 mkdir -p "$(dirname -- "$UNATTEND_ISO")"
 STAGING_DIR="$(mktemp -d "${REPO_ROOT}/.local/unattend-src.XXXXXX")"
+TMP_ISO="${UNATTEND_ISO}.tmp.$$"
 chmod 700 "$STAGING_DIR"
 
 cleanup() {
-  rm -rf "$STAGING_DIR"
+  rm -rf "$STAGING_DIR" "$TMP_ISO"
 }
 trap cleanup EXIT
 
 cp "${REPO_ROOT}/unattend/autounattend.xml" "${STAGING_DIR}/autounattend.xml"
 cp "${REPO_ROOT}/scripts/bootstrap.ps1" "${STAGING_DIR}/bootstrap.ps1"
 
-if [[ -f "${HOME}/.ssh/id_ed25519.pub" ]]; then
-  cp "${HOME}/.ssh/id_ed25519.pub" "${STAGING_DIR}/authorized_keys"
+# Select SSH public key in preference order: explicit SSH_PUBKEY -> ed25519 -> ecdsa -> rsa
+KEY_SRC=""
+if [[ -n "$SSH_PUBKEY" ]]; then
+  if [[ ! -f "$SSH_PUBKEY" ]]; then
+    echo "Error: SSH_PUBKEY file not found: $SSH_PUBKEY" >&2
+    exit 1
+  fi
+  KEY_SRC="$SSH_PUBKEY"
+else
+  for candidate in "${HOME}/.ssh/id_ed25519.pub" "${HOME}/.ssh/id_ecdsa.pub" "${HOME}/.ssh/id_rsa.pub"; do
+    if [[ -f "$candidate" ]]; then
+      KEY_SRC="$candidate"
+      break
+    fi
+  done
+fi
+
+if [[ -n "$KEY_SRC" ]]; then
+  cp "$KEY_SRC" "${STAGING_DIR}/authorized_keys"
+  echo "[build-unattend] Embedded SSH public key from: $KEY_SRC"
+else
+  echo "[build-unattend] Warning: No SSH public key found (~/.ssh/id_{ed25519,ecdsa,rsa}.pub); SSH will fall back to password auth unless disabled."
 fi
 
 # Non-secret bootstrap configuration consumed by bootstrap.ps1
@@ -60,13 +82,10 @@ PYEOF
 VM_HOSTNAME="$VM_HOSTNAME" VM_USER="$VM_USER" ENABLE_RDP="$ENABLE_RDP" ENABLE_SSH="$ENABLE_SSH" \
   "${SCRIPT_DIR}/render-unattend.sh" "${STAGING_DIR}/autounattend.xml"
 
-TMP_ISO="${UNATTEND_ISO}.tmp.$$"
 rm -f "$TMP_ISO"
-trap 'rm -rf "$STAGING_DIR" "$TMP_ISO"' EXIT
-
 xorriso -as mkisofs -J -R -V UNATTEND -o "$TMP_ISO" "$STAGING_DIR" >/dev/null 2>&1
 chmod 600 "$TMP_ISO"
 mv -f "$TMP_ISO" "$UNATTEND_ISO"
 
-echo "Built credential-bearing unattended ISO: $UNATTEND_ISO (mode 0600)."
-echo "Note: $UNATTEND_ISO contains plaintext initial credentials until removed with 'make clean-artifacts'."
+echo "[build-unattend] Built credential-bearing unattended ISO: $UNATTEND_ISO (mode 0600)."
+echo "[build-unattend] WARNING: $UNATTEND_ISO contains plaintext initial credentials until removed with 'make clean-artifacts'."

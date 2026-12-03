@@ -38,6 +38,7 @@ MSDM_BIN="${MSDM_BIN:-/var/lib/libvirt/images/msdm-${VM_NAME}.bin}"
 SHARED_DIR="${SHARED_DIR:-${HOME}/git/winbearable}"
 AUTO_CONFIRM_BOOT="${AUTO_CONFIRM_BOOT:-1}"
 LIBVIRT_IMAGE_DIR="${LIBVIRT_IMAGE_DIR:-/var/lib/libvirt/images}"
+OVMF_DIR="${OVMF_DIR:-/usr/share/edk2/ovmf}"
 
 log_phase() {
   printf '[%s] [create-vm] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
@@ -77,6 +78,11 @@ if [[ ! -e /dev/kvm || ! -r /dev/kvm || ! -w /dev/kvm ]]; then
   exit 1
 fi
 
+if [[ ! -d "$OVMF_DIR" ]]; then
+  echo "Error: OVMF firmware directory not found at '$OVMF_DIR' (override with OVMF_DIR=...)." >&2
+  exit 1
+fi
+
 if ! virsh --connect "$LIBVIRT_URI" version >/dev/null 2>&1; then
   echo "Error: Cannot connect to libvirt at '$LIBVIRT_URI'. Ensure libvirtd is running and user is in 'libvirt' group." >&2
   exit 1
@@ -113,13 +119,19 @@ if [[ -d "$LIBVIRT_IMAGE_DIR" ]]; then
   fi
 fi
 
-# Ensure qemu user can traverse $HOME when ISOs live under $HOME
+# Ensure qemu user can traverse $HOME and read ISOs when ISOs live under $HOME
 if [[ "$WIN11_ISO" == "${HOME}/"* || "$VIRTIO_ISO" == "${HOME}/"* || "$UNATTEND_ISO" == "${HOME}/"* ]]; then
   if command -v setfacl >/dev/null 2>&1; then
     if ! setfacl -m u:qemu:--x "$HOME" 2>/dev/null; then
       echo "Error: Failed to grant 'qemu' traverse ACL (--x) on $HOME. Run: setfacl -m u:qemu:--x \"$HOME\"" >&2
       exit 1
     fi
+    for iso in "$WIN11_ISO" "$VIRTIO_ISO" "$UNATTEND_ISO"; do
+      if ! setfacl -m u:qemu:r "$iso" 2>/dev/null; then
+        echo "Error: Failed to grant 'qemu' read ACL on $iso (or move ISOs under $LIBVIRT_IMAGE_DIR)." >&2
+        exit 1
+      fi
+    done
   fi
 fi
 
@@ -140,7 +152,7 @@ fi
 log_phase "Configuration summary:"
 echo "  VM Name:      $VM_NAME (guest hostname: $VM_HOSTNAME)"
 echo "  Compute:      $VCPUS vCPUs, ${RAM_MB} MiB RAM, ${DISK_GB} GiB qcow2 ($DISK_BUS)"
-echo "  Firmware/TPM: UEFI + Secure Boot, TPM 2.0 (swtpm), CPU host-passthrough"
+echo "  Firmware/TPM: UEFI + Secure Boot ($OVMF_DIR), TPM 2.0 (swtpm), CPU host-passthrough"
 echo "  Network:      $VM_NETWORK (virtio)"
 echo "  Display:      SPICE + $VIDEO_MODEL"
 echo "  Shared Dir:   $SHARED_STATUS"
@@ -185,10 +197,88 @@ if [[ "$ENABLE_MSDM" == "1" ]]; then
   EXTRA_ARGS+=(--sysinfo host)
 fi
 
+inject_msdm_and_validate_xml() {
+  local xml_file="$1"
+  local expect_virtiofs="0"
+  if [[ -n "$SHARED_DIR" && -d "$SHARED_DIR" ]]; then
+    expect_virtiofs="1"
+  fi
+
+  if [[ "$ENABLE_MSDM" == "1" ]]; then
+    log_phase "Injecting opt-in OEM ACPI MSDM table passthrough from $MSDM_BIN..."
+    python3 - "$xml_file" "$MSDM_BIN" <<'PYEOF'
+import sys
+import xml.etree.ElementTree as ET
+
+xml_path, msdm_path = sys.argv[1], sys.argv[2]
+QEMU_NS = "http://libvirt.org/schemas/domain/qemu/1.0"
+ET.register_namespace("qemu", QEMU_NS)
+
+tree = ET.parse(xml_path)
+root = tree.getroot()
+domains = [root] if root.tag == "domain" else root.findall("domain")
+for dom in domains:
+    cmd = ET.SubElement(dom, f"{{{QEMU_NS}}}commandline")
+    arg1 = ET.SubElement(cmd, f"{{{QEMU_NS}}}arg")
+    arg1.set("value", "-acpitable")
+    arg2 = ET.SubElement(cmd, f"{{{QEMU_NS}}}arg")
+    arg2.set("value", f"file={msdm_path}")
+
+tree.write(xml_path, encoding="unicode", xml_declaration=True)
+PYEOF
+  fi
+
+  python3 - "$xml_file" "$expect_virtiofs" "$ENABLE_MSDM" <<'PYEOF'
+import sys
+import xml.etree.ElementTree as ET
+
+xml_path, expect_virtiofs, expect_msdm = sys.argv[1], sys.argv[2] == "1", sys.argv[3] == "1"
+tree = ET.parse(xml_path)
+root = tree.getroot()
+dom = root if root.tag == "domain" else root.find("domain")
+assert dom is not None, "Missing <domain> element"
+
+os_el = dom.find("os")
+assert os_el is not None and os_el.get("firmware") == "efi", "Expected UEFI firmware='efi'"
+loader = os_el.find("loader")
+assert loader is not None and loader.get("secure") == "yes", "Expected Secure Boot loader secure='yes'"
+type_el = os_el.find("type")
+assert type_el is not None and "q35" in (type_el.get("machine") or ""), "Expected q35 machine type"
+
+cpu_el = dom.find("cpu")
+assert cpu_el is not None and cpu_el.get("mode") == "host-passthrough", "Expected cpu host-passthrough"
+
+tpm_el = dom.find("./devices/tpm")
+assert tpm_el is not None and tpm_el.get("model") == "tpm-tis", "Expected tpm-tis"
+backend = tpm_el.find("backend")
+assert backend is not None and backend.get("type") == "emulator" and backend.get("version") == "2.0", "Expected TPM 2.0 emulator"
+
+disks = dom.findall("./devices/disk")
+cdroms = [d for d in disks if d.get("device") == "cdrom"]
+os_disks = [d for d in disks if d.get("device") == "disk"]
+assert len(os_disks) == 1, f"Expected 1 OS disk, found {len(os_disks)}"
+assert len(cdroms) == 3, f"Expected 3 CD-ROMs (Win11, virtio-win, unattend), found {len(cdroms)}"
+
+fs_list = dom.findall("./devices/filesystem")
+if expect_virtiofs:
+    assert len(fs_list) == 1, "Expected virtiofs filesystem when SHARED_DIR exists"
+else:
+    assert len(fs_list) == 0, "Unexpected virtiofs filesystem when SHARED_DIR is absent"
+
+QEMU_NS = "http://libvirt.org/schemas/domain/qemu/1.0"
+qemu_cmd = dom.find(f"{{{QEMU_NS}}}commandline")
+if expect_msdm:
+    assert qemu_cmd is not None, "Expected qemu:commandline for MSDM when ENABLE_MSDM=1"
+else:
+    assert qemu_cmd is None, "Unexpected qemu:commandline when ENABLE_MSDM=0"
+PYEOF
+}
+
 if (( DRY_RUN )); then
-  log_phase "Dry-run: generating domain XML without defining or starting VM..."
+  log_phase "Dry-run: generating and validating domain XML without defining or starting VM..."
   virt-install "${EXTRA_ARGS[@]}" > "$XML_OUT"
-  log_phase "Dry-run XML written to $XML_OUT."
+  inject_msdm_and_validate_xml "$XML_OUT"
+  log_phase "Dry-run XML validated and written to $XML_OUT."
   exit 0
 fi
 
@@ -211,33 +301,10 @@ on_error() {
 }
 trap on_error ERR
 
-log_phase "Generating libvirt domain XML..."
+log_phase "Generating and validating libvirt domain XML..."
 virt-install "${EXTRA_ARGS[@]}" > "$XML_OUT"
 XML_CREATED=1
-
-if [[ "$ENABLE_MSDM" == "1" ]]; then
-  log_phase "Injecting opt-in OEM ACPI MSDM table passthrough from $MSDM_BIN..."
-  python3 - "$XML_OUT" "$MSDM_BIN" <<'PYEOF'
-import sys
-import xml.etree.ElementTree as ET
-
-xml_path, msdm_path = sys.argv[1], sys.argv[2]
-QEMU_NS = "http://libvirt.org/schemas/domain/qemu/1.0"
-ET.register_namespace("qemu", QEMU_NS)
-
-tree = ET.parse(xml_path)
-root = tree.getroot()
-domains = [root] if root.tag == "domain" else root.findall("domain")
-for dom in domains:
-    cmd = ET.SubElement(dom, f"{{{QEMU_NS}}}commandline")
-    arg1 = ET.SubElement(cmd, f"{{{QEMU_NS}}}arg")
-    arg1.set("value", "-acpitable")
-    arg2 = ET.SubElement(cmd, f"{{{QEMU_NS}}}arg")
-    arg2.set("value", f"file={msdm_path}")
-
-tree.write(xml_path, encoding="unicode", xml_declaration=True)
-PYEOF
-fi
+inject_msdm_and_validate_xml "$XML_OUT"
 
 log_phase "Defining domain '$VM_NAME'..."
 virsh --connect "$LIBVIRT_URI" define "$XML_OUT"
@@ -253,7 +320,7 @@ if [[ "$STATE" != "running" ]]; then
 fi
 
 if [[ "$AUTO_CONFIRM_BOOT" == "1" ]]; then
-  log_phase "Sending KEY_ENTER to confirm UEFI CD/DVD boot prompt..."
+  log_phase "Sending KEY_ENTER during 5s UEFI CD/DVD prompt window (watch 'make gui' to confirm Setup started)..."
   for _ in 1 2 3 4 5; do
     sleep 1
     if [[ "$(virsh --connect "$LIBVIRT_URI" domstate "$VM_NAME" 2>/dev/null || echo unknown)" != "running" ]]; then
@@ -262,6 +329,8 @@ if [[ "$AUTO_CONFIRM_BOOT" == "1" ]]; then
     fi
     virsh --connect "$LIBVIRT_URI" send-key "$VM_NAME" KEY_ENTER >/dev/null 2>&1 || true
   done
+else
+  log_phase "AUTO_CONFIRM_BOOT=0: open 'make gui' to confirm the UEFI CD/DVD boot prompt manually."
 fi
 
-log_phase "VM '$VM_NAME' is running. Open 'make gui' to monitor Windows 11 Setup."
+log_phase "VM '$VM_NAME' is running. Watch Setup with 'make gui', wait for bootstrap with 'make wait-bootstrap', and then run 'make clean-artifacts' to remove plaintext credentials in $UNATTEND_ISO."

@@ -6,6 +6,7 @@ VM_NAME="${VM_NAME:-win11-dev}"
 LIBVIRT_URI="${LIBVIRT_URI:-qemu:///system}"
 VM_USER="${VM_USER:-${USER:-admin}}"
 IP_WAIT_SECONDS="${IP_WAIT_SECONDS:-30}"
+FREERDP_EXTRA_ARGS="${FREERDP_EXTRA_ARGS:-}"
 
 resolve_ip() {
   if [[ -n "${VM_IP:-}" ]]; then
@@ -54,10 +55,12 @@ case "$MODE" in
     exec ssh "${VM_USER}@${TARGET_IP}"
     ;;
   rdp)
+    # Word-split optional extra flags intentionally when provided by operator; never pass passwords on argv.
+    read -r -a extra_args <<<"$FREERDP_EXTRA_ARGS"
     if command -v xfreerdp3 >/dev/null 2>&1; then
-      exec xfreerdp3 "/v:${TARGET_IP}" "/u:${VM_USER}" /dynamic-resolution /clipboard
+      exec xfreerdp3 "/v:${TARGET_IP}" "/u:${VM_USER}" /dynamic-resolution /clipboard "${extra_args[@]}"
     elif command -v xfreerdp >/dev/null 2>&1; then
-      exec xfreerdp "/v:${TARGET_IP}" "/u:${VM_USER}" /dynamic-resolution /clipboard
+      exec xfreerdp "/v:${TARGET_IP}" "/u:${VM_USER}" /dynamic-resolution /clipboard "${extra_args[@]}"
     else
       echo "Error: Neither xfreerdp3 nor xfreerdp is installed (run 'make install-host')." >&2
       exit 1

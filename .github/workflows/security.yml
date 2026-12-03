@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   lint-and-test:
-    name: Shell, XML & Script Tests
+    name: Shell, XML & Pytest Suite
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -27,13 +27,14 @@ jobs:
       - name: Run ShellCheck (if installed)
         run: |
           if command -v shellcheck >/dev/null 2>&1; then
-            shellcheck scripts/*.sh tests/*.sh .githooks/pre-commit
+            shellcheck scripts/*.sh .githooks/pre-commit
           fi
 
-      - name: Run automated VM script tests
+      - name: Install pytest and run test suite
         run: |
-          chmod +x tests/*.sh scripts/*.sh .githooks/pre-commit
-          ./tests/test_vm_scripts.sh
+          chmod +x scripts/*.sh .githooks/pre-commit
+          python3 -m pip install --no-cache-dir pytest
+          pytest -v
 
   trufflehog-scan:
     name: TruffleHog Secret Scan

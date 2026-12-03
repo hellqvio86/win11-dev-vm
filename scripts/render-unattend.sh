@@ -29,11 +29,25 @@ if [[ ! "$VM_USER" =~ ^[A-Za-z0-9._-]{1,20}$ ]]; then
   exit 1
 fi
 
+WIN11_UI_LANG="${WIN11_UI_LANG:-en-US}"
+WIN11_INPUT_LOCALE="${WIN11_INPUT_LOCALE:-041d:0000041d}"
+WIN11_TIMEZONE="${WIN11_TIMEZONE:-W. Europe Standard Time}"
+WIN11_EDITION="${WIN11_EDITION:-Windows 11 Pro}"
+
+case "$WIN11_EDITION" in
+  "Windows 11 Pro"|"Windows 11 Home"|"Windows 11 Education"|"Windows 11 Enterprise") ;;
+  *)
+    echo "Error: Unsupported WIN11_EDITION '$WIN11_EDITION'." >&2
+    exit 1
+    ;;
+esac
+
 ENABLE_RDP="${ENABLE_RDP:-1}"
 ENABLE_SSH="${ENABLE_SSH:-1}"
 
 # Pass secrets via environment variables (never argv) so ps/proc cannot observe them.
 export UNATTEND_XML VM_HOSTNAME VM_USER ENABLE_RDP ENABLE_SSH
+export WIN11_UI_LANG WIN11_INPUT_LOCALE WIN11_TIMEZONE WIN11_EDITION
 python3 - <<'PYEOF'
 import os
 import sys
@@ -45,6 +59,10 @@ dev_pw = os.environ.get("DEV_PASSWORD", "")
 win11_key = os.environ.get("WIN11_PRODUCT_KEY", "")
 vm_hostname = os.environ.get("VM_HOSTNAME", "win11-dev")
 vm_user = os.environ.get("VM_USER", "admin")
+ui_lang = os.environ.get("WIN11_UI_LANG", "en-US")
+input_locale = os.environ.get("WIN11_INPUT_LOCALE", "041d:0000041d")
+timezone = os.environ.get("WIN11_TIMEZONE", "W. Europe Standard Time")
+edition = os.environ.get("WIN11_EDITION", "Windows 11 Pro")
 enable_rdp = os.environ.get("ENABLE_RDP", "1") == "1"
 
 if not dev_pw:
@@ -57,6 +75,10 @@ with open(xml_path, "r", encoding="utf-8") as fdesc:
 content = content.replace("__DEV_PASSWORD__", escape(dev_pw))
 content = content.replace("__VM_HOSTNAME__", escape(vm_hostname))
 content = content.replace("__VM_USER__", escape(vm_user))
+content = content.replace("__WIN11_UI_LANG__", escape(ui_lang))
+content = content.replace("__WIN11_INPUT_LOCALE__", escape(input_locale))
+content = content.replace("__WIN11_TIMEZONE__", escape(timezone))
+content = content.replace("__WIN11_EDITION__", escape(edition))
 content = content.replace("__DENY_TS_CONNECTIONS__", "false" if enable_rdp else "true")
 
 if win11_key:

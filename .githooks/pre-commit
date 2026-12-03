@@ -5,8 +5,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${REPO_ROOT}"
 
+# Keep aligned with .github/workflows/security.yml (TruffleHog v3.100.1, Trivy 0.76.2)
 # renovate: datasource=docker depName=trufflesecurity/trufflehog
-TRUFFLEHOG_VERSION="3.99.9"
+TRUFFLEHOG_VERSION="3.100.1"
 # renovate: datasource=docker depName=aquasec/trivy
 TRIVY_VERSION="0.76.2"
 
@@ -14,14 +15,14 @@ echo "=========================================="
 echo "Running pre-commit quality & security gates..."
 echo "=========================================="
 
-echo "--> [1/4] Validating shell scripts, XML, and automated tests..."
-for script in scripts/*.sh tests/*.sh .githooks/pre-commit; do
+echo "--> [1/4] Validating shell scripts, XML, and pytest suite..."
+for script in scripts/*.sh .githooks/pre-commit; do
     if [[ -f "$script" ]]; then
         bash -n "$script"
     fi
 done
 python3 -c "import xml.etree.ElementTree as ET; ET.parse('unattend/autounattend.xml')"
-./tests/test_vm_scripts.sh
+make test
 
 echo "--> [2/4] Checking staged/tracked files for Windows product keys..."
 if git grep -nE '[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}' -- ':!.githooks/pre-commit' ':!README.md'; then

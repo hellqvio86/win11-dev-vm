@@ -8,3 +8,5 @@
 *.bin
 *.log
 .env
+.pytest_cache/
+__pycache__/

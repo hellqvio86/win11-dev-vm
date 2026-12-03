@@ -3,12 +3,12 @@
   <settings pass="windowsPE">
     <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <SetupUILanguage>
-        <UILanguage>en-US</UILanguage>
+        <UILanguage>__WIN11_UI_LANG__</UILanguage>
       </SetupUILanguage>
-      <InputLocale>041d:0000041d</InputLocale>
-      <SystemLocale>en-US</SystemLocale>
-      <UILanguage>en-US</UILanguage>
-      <UserLocale>en-US</UserLocale>
+      <InputLocale>__WIN11_INPUT_LOCALE__</InputLocale>
+      <SystemLocale>__WIN11_UI_LANG__</SystemLocale>
+      <UILanguage>__WIN11_UI_LANG__</UILanguage>
+      <UserLocale>__WIN11_UI_LANG__</UserLocale>
     </component>
 
     <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
@@ -60,7 +60,7 @@
           <InstallFrom>
             <MetaData wcm:action="add">
               <Key>/IMAGE/NAME</Key>
-              <Value>Windows 11 Pro</Value>
+              <Value>__WIN11_EDITION__</Value>
             </MetaData>
           </InstallFrom>
           <InstallTo>
@@ -82,7 +82,7 @@
   <settings pass="specialize">
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <ComputerName>__VM_HOSTNAME__</ComputerName>
-      <TimeZone>W. Europe Standard Time</TimeZone>
+      <TimeZone>__WIN11_TIMEZONE__</TimeZone>
     </component>
     <component name="Microsoft-Windows-TerminalServices-LocalSessionManager" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <fDenyTSConnections>__DENY_TS_CONNECTIONS__</fDenyTSConnections>
@@ -91,10 +91,10 @@
 
   <settings pass="oobeSystem">
     <component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
-      <InputLocale>041d:0000041d</InputLocale>
-      <SystemLocale>en-US</SystemLocale>
-      <UILanguage>en-US</UILanguage>
-      <UserLocale>en-US</UserLocale>
+      <InputLocale>__WIN11_INPUT_LOCALE__</InputLocale>
+      <SystemLocale>__WIN11_UI_LANG__</SystemLocale>
+      <UILanguage>__WIN11_UI_LANG__</UILanguage>
+      <UserLocale>__WIN11_UI_LANG__</UserLocale>
     </component>
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <OOBE>

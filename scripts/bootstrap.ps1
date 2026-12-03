@@ -12,12 +12,14 @@ if (Test-Path $LockPath) {
 }
 
 $status = [ordered]@{
-    state        = "running"
-    started_at   = (Get-Date).ToUniversalTime().ToString("o")
-    finished_at  = $null
-    needs_reboot = $false
-    error        = $null
-    phases       = [ordered]@{}
+    state                                 = "running"
+    started_at                            = (Get-Date).ToUniversalTime().ToString("o")
+    finished_at                           = $null
+    needs_reboot                          = $false
+    autologon_limited_to_one              = $true
+    initial_password_active_until_rotated = $true
+    error                                 = $null
+    phases                                = [ordered]@{}
 }
 
 function Save-Status {
@@ -122,6 +124,7 @@ try {
                 -RemoteAddress $cfg.allowed_subnet | Out-Null
         }
 
+        $hasAuthorizedKey = $false
         if ($unattendDrive -and $unattendDrive.DriveLetter) {
             $pubKeySrc = Join-Path ($unattendDrive.DriveLetter + ":\") "authorized_keys"
             if (Test-Path $pubKeySrc) {
@@ -134,9 +137,15 @@ try {
                 $userKeys = Join-Path $userSshDir "authorized_keys"
                 Copy-Item $pubKeySrc $userKeys -Force
                 icacls.exe $userKeys /inheritance:r /grant "$($cfg.vm_user):F" /grant "SYSTEM:F" | Out-Null
+                $hasAuthorizedKey = $true
             }
         }
-        $status.phases["ssh"] = "enabled ($($cfg.allowed_subnet))"
+        if ($hasAuthorizedKey) {
+            $status.phases["ssh"] = "enabled ($($cfg.allowed_subnet), key-installed)"
+        } else {
+            Write-Warning "No authorized_keys file found on UNATTEND ISO; OpenSSH remains password-authenticated within $($cfg.allowed_subnet)."
+            $status.phases["ssh"] = "warn (password-only; no authorized_keys provided)"
+        }
     } else {
         Write-Host "==> OpenSSH Server disabled by bootstrap-config.json."
         $status.phases["ssh"] = "disabled"
@@ -179,13 +188,33 @@ try {
     $status.phases["wsl2"] = "ok"
     Save-Status
 
+    # 4b. VirtIO-FS service check (requires WinFsp on guest to auto-mount)
+    $vfsSvc = Get-Service -Name "VirtioFsSvc" -ErrorAction SilentlyContinue
+    if ($vfsSvc) {
+        if ($vfsSvc.Status -ne "Running") {
+            try { Start-Service -Name "VirtioFsSvc" } catch { Write-Warning "VirtioFsSvc start failed (WinFsp may be missing): $_" }
+        }
+        $vfsSvc = Get-Service -Name "VirtioFsSvc" -ErrorAction SilentlyContinue
+        $status.phases["virtiofs"] = $vfsSvc.Status.ToString()
+    } else {
+        $status.phases["virtiofs"] = "not_installed (install WinFsp to mount 'winbearable')"
+    }
+    Save-Status
+
     # 5. Developer tooling (uv, Git)
     New-Item -ItemType Directory -Path "C:\dev" -Force | Out-Null
-    if (-not (Get-Command uv -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Users\$($cfg.vm_user)\.local\bin\uv.exe")) {
+    $uvBin = "C:\Users\$($cfg.vm_user)\.local\bin\uv.exe"
+    if (-not (Get-Command uv -ErrorAction SilentlyContinue) -and -not (Test-Path $uvBin)) {
         Write-Host "==> Installing uv..."
         irm https://astral.sh/uv/install.ps1 | iex
     }
-    $status.phases["uv"] = "ok"
+    if (Get-Command uv -ErrorAction SilentlyContinue) {
+        $status.phases["uv"] = "ok ($((uv --version) | Out-String).Trim())"
+    } elseif (Test-Path $uvBin) {
+        $status.phases["uv"] = "ok ($((& $uvBin --version) | Out-String).Trim())"
+    } else {
+        throw "uv installation failed."
+    }
 
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
         if (Get-Command winget -ErrorAction SilentlyContinue) {
@@ -222,16 +251,16 @@ try {
             $updates = Get-WindowsUpdate -AcceptAll -Install -IgnoreReboot
             $installedCount = @($updates).Count
             if (Get-WURebootStatus -Silent) { $status.needs_reboot = $true }
-            $status.phases["windows_update"] = "installed ($installedCount items)"
+            $status.phases["windows_update"] = "ok ($installedCount items)"
         } catch {
             Write-Warning "PSWindowsUpdate failed: $_"
             if (Get-Command UsoClient.exe -ErrorAction SilentlyContinue) {
                 Start-Process UsoClient.exe -ArgumentList "StartScan" -Wait
                 Start-Process UsoClient.exe -ArgumentList "StartDownload" -Wait
                 Start-Process UsoClient.exe -ArgumentList "StartInstall" -Wait
-                $status.phases["windows_update"] = "fallback_triggered (verify in Settings)"
+                $status.phases["windows_update"] = "fallback (UsoClient triggered; verify in Settings)"
             } else {
-                $status.phases["windows_update"] = "failed"
+                $status.phases["windows_update"] = "failed ($($_.Exception.Message))"
             }
         } finally {
             if ($psGalleryOriginal) {
