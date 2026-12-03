@@ -25,7 +25,7 @@ The most important architectural improvement is to make provisioning **determini
 
 ## P0 — Secret lifecycle and remote access
 
-### [ ] P0.1 Stop putting the VM password in process arguments
+### [x] P0.1 Stop putting the VM password in process arguments
 
 **Files:** `scripts/render-unattend.sh`, `Makefile`
 
@@ -48,7 +48,7 @@ Command-line arguments can be observable through process inspection while the co
 - Error output and normal logs contain no secret values.
 - A focused test verifies that missing values fail safely.
 
-### [ ] P0.2 Define and enforce the lifetime of plaintext unattended credentials
+### [x] P0.2 Define and enforce the lifetime of plaintext unattended credentials
 
 **Files:** `Makefile`, `scripts/render-unattend.sh`, `unattend/autounattend.xml`, `README.md`
 
@@ -68,7 +68,7 @@ The generated unattended ISO contains the local administrator password in plaint
 - README clearly explains that the ISO contains plaintext credentials until deleted.
 - No claim implies that Git ignore rules alone provide secret protection.
 
-### [ ] P0.3 Restrict and document guest remote-access exposure
+### [x] P0.3 Restrict and document guest remote-access exposure
 
 **Files:** `scripts/bootstrap.ps1`, `unattend/autounattend.xml`, `README.md`
 
@@ -89,7 +89,7 @@ The bootstrap enables OpenSSH Server and creates an inbound TCP/22 firewall rule
 
 ## P1 — Provisioning correctness and reliability
 
-### [ ] P1.1 Add a real preflight phase before creating or modifying a VM
+### [x] P1.1 Add a real preflight phase before creating or modifying a VM
 
 **Files:** `scripts/create-vm.sh`, `Makefile`
 
@@ -110,7 +110,7 @@ The create script checks that three files exist and that the VM name is unused, 
 - Each failed precondition has an actionable error message.
 - A dry-run or preflight-only mode can report the planned configuration without defining or starting a VM.
 
-### [ ] P1.2 Make VM creation transactional and recoverable
+### [x] P1.2 Make VM creation transactional and recoverable
 
 **Files:** `scripts/create-vm.sh`
 
@@ -129,7 +129,7 @@ The script generates XML, defines the domain, starts it, and sends Enter repeate
 - The script never silently leaves a partially created VM.
 - Keyboard injection is not treated as proof that Windows setup started.
 
-### [ ] P1.3 Fix destructive VM cleanup semantics
+### [x] P1.3 Fix destructive VM cleanup semantics
 
 **Files:** `Makefile`
 
@@ -149,7 +149,7 @@ The script generates XML, defines the domain, starts it, and sends Enter repeate
 - A test with a disk path outside the expected managed location is refused.
 - README accurately describes what is and is not deleted.
 
-### [ ] P1.4 Make the PowerShell bootstrap fail accurately and be rerunnable
+### [x] P1.4 Make the PowerShell bootstrap fail accurately and be rerunnable
 
 **File:** `scripts/bootstrap.ps1`
 
@@ -171,7 +171,7 @@ The bootstrap is mostly a sequence of side effects. Several installers' exit cod
 - Transcript logging closes on both success and failure.
 - Reboot behavior is deterministic and documented.
 
-### [ ] P1.5 Make Windows Update behavior deterministic
+### [x] P1.5 Make Windows Update behavior deterministic
 
 **File:** `scripts/bootstrap.ps1`
 
@@ -190,7 +190,7 @@ The script installs `PSWindowsUpdate` from PSGallery after marking the repositor
 - Failure to update is visible and does not masquerade as success.
 - The bootstrap does not hang indefinitely without diagnostic output.
 
-### [ ] P1.6 Make the bootstrap script location and execution contract explicit
+### [x] P1.6 Make the bootstrap script location and execution contract explicit
 
 **Files:** `unattend/autounattend.xml`, `scripts/bootstrap.ps1`
 
@@ -208,7 +208,7 @@ The FirstLogonCommands command discovers a volume labelled `UNATTEND` and invoke
 - Bootstrap completion/failure can be determined after reboot.
 - The first-logon command is validated against the generated unattended configuration.
 
-### [ ] P1.7 Correctly validate VirtIO driver and guest-agent installation
+### [x] P1.7 Correctly validate VirtIO driver and guest-agent installation
 
 **File:** `scripts/bootstrap.ps1`
 
@@ -228,7 +228,7 @@ The script locates a volume by a label wildcard and tries the guest-tools EXE or
 
 ## P1 — VM configuration and isolation
 
-### [ ] P1.8 Make VM hardware configuration explicit and testable
+### [x] P1.8 Make VM hardware configuration explicit and testable
 
 **File:** `scripts/create-vm.sh`
 
@@ -247,7 +247,7 @@ The VM definition is assembled through a `virt-install` argument array, which is
 - Unsupported host configurations fail with a useful message.
 - The SATA/VirtIO choice is documented and deliberate.
 
-### [ ] P1.9 Review host OEM MSDM passthrough as a high-risk optional feature
+### [x] P1.9 Review host OEM MSDM passthrough as a high-risk optional feature
 
 **Files:** `Makefile`, `scripts/create-vm.sh`, `README.md`
 
@@ -269,7 +269,7 @@ The project extracts the host ACPI MSDM table and injects it into a VM. This is 
 
 ## P2 — Maintainability, portability, and operational quality
 
-### [ ] P2.1 Remove hidden dependence on a personal host repository
+### [x] P2.1 Remove hidden dependence on a personal host repository
 
 **File:** `Makefile`
 
@@ -285,7 +285,7 @@ The project extracts the host ACPI MSDM table and injects it into a VM. This is 
 - The default behavior is identical on machines regardless of whether the personal `linux-scripts` repository exists.
 - Any external installer integration is explicit.
 
-### [ ] P2.2 Harden Makefile argument handling and command portability
+### [x] P2.2 Harden Makefile argument handling and command portability
 
 **File:** `Makefile`
 
@@ -303,7 +303,7 @@ Several variable expansions are unquoted in shell commands, including paths and 
 - Missing client tools produce actionable errors.
 - ShellCheck or equivalent static checks pass for shell scripts.
 
-### [ ] P2.3 Improve artifact and configuration ownership
+### [x] P2.3 Improve artifact and configuration ownership
 
 **Files:** `Makefile`, `scripts/create-vm.sh`, `.gitignore`
 
@@ -321,7 +321,7 @@ The generated XML and other runtime artifacts are written into `.local/`, but th
 - Permission failures are diagnosed before VM creation.
 - Secret-bearing artifacts are not world-readable.
 
-### [ ] P2.4 Make snapshot operations safe and understandable
+### [x] P2.4 Make snapshot operations safe and understandable
 
 **File:** `Makefile`
 
@@ -339,7 +339,7 @@ The snapshot targets assume the VM exists, is in a suitable state, and that libv
 - Users cannot mistake a snapshot for a durable backup.
 - Existing snapshot behavior is explicit.
 
-### [ ] P2.5 Improve VM IP discovery and connection reliability
+### [x] P2.5 Improve VM IP discovery and connection reliability
 
 **File:** `Makefile`
 
@@ -357,7 +357,7 @@ The snapshot targets assume the VM exists, is in a suitable state, and that libv
 - Explicit IP override works.
 - No indefinite polling.
 
-### [ ] P2.6 Add focused automated tests for the dangerous logic
+### [x] P2.6 Add focused automated tests for the dangerous logic
 
 **Files:** new `tests/`, `Makefile`, `.github/workflows/security.yml`
 
@@ -377,7 +377,7 @@ The current checks validate shell syntax and parse the source unattended XML, bu
 - Generated XML is parsed successfully.
 - Test failures block CI.
 
-### [ ] P2.7 Improve security scanning consistency
+### [x] P2.7 Improve security scanning consistency
 
 **Files:** `.githooks/pre-commit`, `.github/workflows/security.yml`, `renovate.json`
 
@@ -396,7 +396,7 @@ The local hook and CI use different TruffleHog versions and execution modes. The
 - CI validates shell syntax and XML.
 - Product-key detection has a testable, documented scope.
 
-### [ ] P2.8 Validate downloaded VirtIO media
+### [x] P2.8 Validate downloaded VirtIO media
 
 **File:** `Makefile`
 
@@ -413,7 +413,7 @@ The local hook and CI use different TruffleHog versions and execution modes. The
 - The provenance/version of the ISO is visible.
 - Integrity verification is performed when an authoritative checksum is available.
 
-### [ ] P2.9 Improve documentation accuracy and operator guidance
+### [x] P2.9 Improve documentation accuracy and operator guidance
 
 **File:** `README.md`
 
@@ -433,23 +433,23 @@ The README is clear and approachable, but some descriptions are stronger than th
 
 ## P3 — Optional improvements (after P0–P2)
 
-### [ ] P3.1 Add a configuration summary command
+### [x] P3.1 Add a configuration summary command
 
 Print the effective VM name, CPU, memory, disk size, ISO paths, network, shared directory status, firmware/TPM choices, and optional MSDM state without printing secrets.
 
-### [ ] P3.2 Add a `doctor` target
+### [x] P3.2 Add a `doctor` target
 
 Provide read-only diagnostics for required commands, KVM, libvirt connectivity, default network, firmware availability, QEMU permissions, SELinux, disk space, and guest-agent tooling.
 
-### [ ] P3.3 Add an explicit `clean-artifacts` target
+### [x] P3.3 Add an explicit `clean-artifacts` target
 
 Remove generated temporary XML, unattended ISO, logs, and optional MSDM copy only after showing exactly what will be removed. Keep downloaded Windows/VirtIO ISOs unless the user explicitly requests their deletion.
 
-### [ ] P3.4 Support multiple VM names without hard-coded guest identity
+### [x] P3.4 Support multiple VM names without hard-coded guest identity
 
 The shell script accepts `VM_NAME`, but the unattended XML hard-codes `ComputerName` to `win11-dev`. Make the guest hostname configurable and safely render it into XML, or document that only one fixed VM identity is supported.
 
-### [ ] P3.5 Add structured provisioning logs
+### [x] P3.5 Add structured provisioning logs
 
 Use consistent timestamps and phase labels across shell and PowerShell. Preserve useful diagnostics without logging credentials, product keys, or sensitive host firmware data.
 
@@ -473,16 +473,16 @@ Agents should work in small, independently reviewable changes. Do not attempt a 
 
 The project should not be considered mature until all of the following are true:
 
-- [ ] No credential or product key is exposed in process arguments or ordinary logs.
-- [ ] Generated unattended media is explicitly treated as sensitive and has a reliable cleanup path.
-- [ ] SSH/RDP exposure is deliberate, configurable, and documented.
-- [ ] Preflight catches missing host dependencies and invalid configuration before domain creation.
-- [ ] VM creation failures leave a clear, recoverable state.
-- [ ] Purge resolves and validates the actual disk path and cannot delete arbitrary storage.
-- [ ] Bootstrap checks installer outcomes, is safe to rerun, and reports completion/failure after reboot.
-- [ ] Generated unattended XML and libvirt domain XML are validated by automated tests.
-- [ ] CI runs shell/XML validation and focused tests without requiring KVM or Windows media.
-- [ ] README statements match actual behavior and clearly describe security and destructive-operation boundaries.
+- [x] No credential or product key is exposed in process arguments or ordinary logs.
+- [x] Generated unattended media is explicitly treated as sensitive and has a reliable cleanup path.
+- [x] SSH/RDP exposure is deliberate, configurable, and documented.
+- [x] Preflight catches missing host dependencies and invalid configuration before domain creation.
+- [x] VM creation failures leave a clear, recoverable state.
+- [x] Purge resolves and validates the actual disk path and cannot delete arbitrary storage.
+- [x] Bootstrap checks installer outcomes, is safe to rerun, and reports completion/failure after reboot.
+- [x] Generated unattended XML and libvirt domain XML are validated by automated tests.
+- [x] CI runs shell/XML validation and focused tests without requiring KVM or Windows media.
+- [x] README statements match actual behavior and clearly describe security and destructive-operation boundaries.
 
 ## Reviewer notes
 

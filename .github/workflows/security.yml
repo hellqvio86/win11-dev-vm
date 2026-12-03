@@ -1,5 +1,5 @@
 ---
-name: Security Scan
+name: Security & Validation
 
 "on":
   push:
@@ -14,6 +14,27 @@ permissions:
   contents: read
 
 jobs:
+  lint-and-test:
+    name: Shell, XML & Script Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate XML template
+        run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('unattend/autounattend.xml')"
+
+      - name: Run ShellCheck (if installed)
+        run: |
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck scripts/*.sh tests/*.sh .githooks/pre-commit
+          fi
+
+      - name: Run automated VM script tests
+        run: |
+          chmod +x tests/*.sh scripts/*.sh .githooks/pre-commit
+          ./tests/test_vm_scripts.sh
+
   trufflehog-scan:
     name: TruffleHog Secret Scan
     runs-on: ubuntu-latest

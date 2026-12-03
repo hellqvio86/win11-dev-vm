@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Never enable xtrace around secret handling.
+{ set +x; } 2>/dev/null
 
 UNATTEND_XML="${1:?Usage: render-unattend.sh <autounattend.xml>}"
+
+if [[ ! -f "$UNATTEND_XML" ]]; then
+  echo "Error: Template XML not found: $UNATTEND_XML" >&2
+  exit 1
+fi
 
 if [[ -z "${DEV_PASSWORD:-}" ]]; then
   echo "Error: DEV_PASSWORD environment variable is not set." >&2
@@ -10,17 +17,40 @@ if [[ -z "${DEV_PASSWORD:-}" ]]; then
   exit 1
 fi
 
-WIN11_KEY="${WIN11_PRODUCT_KEY:-}"
+VM_HOSTNAME="${VM_HOSTNAME:-win11-dev}"
+if [[ ! "$VM_HOSTNAME" =~ ^[A-Za-z0-9-]{1,15}$ ]]; then
+  echo "Error: VM_HOSTNAME must be 1-15 alphanumeric/hyphen characters (got: '$VM_HOSTNAME')." >&2
+  exit 1
+fi
 
-python3 - "$UNATTEND_XML" "$DEV_PASSWORD" "$WIN11_KEY" <<'PYEOF'
+ENABLE_RDP="${ENABLE_RDP:-1}"
+ENABLE_SSH="${ENABLE_SSH:-1}"
+
+# Pass secrets via environment variables (never argv) so ps/proc cannot observe them.
+export UNATTEND_XML VM_HOSTNAME ENABLE_RDP ENABLE_SSH
+python3 - <<'PYEOF'
+import os
 import sys
+import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
-xml_path, dev_pw, win11_key = sys.argv[1], sys.argv[2], sys.argv[3]
+xml_path = os.environ["UNATTEND_XML"]
+dev_pw = os.environ.get("DEV_PASSWORD", "")
+win11_key = os.environ.get("WIN11_PRODUCT_KEY", "")
+vm_hostname = os.environ.get("VM_HOSTNAME", "win11-dev")
+enable_rdp = os.environ.get("ENABLE_RDP", "1") == "1"
+
+if not dev_pw:
+    print("Error: DEV_PASSWORD is empty.", file=sys.stderr)
+    sys.exit(1)
+
 with open(xml_path, "r", encoding="utf-8") as fdesc:
     content = fdesc.read()
 
 content = content.replace("__DEV_PASSWORD__", escape(dev_pw))
+content = content.replace("__VM_HOSTNAME__", escape(vm_hostname))
+content = content.replace("__DENY_TS_CONNECTIONS__", "false" if enable_rdp else "true")
+
 if win11_key:
     key_xml = (
         "<ProductKey>\n"
@@ -32,6 +62,9 @@ else:
     key_xml = ""
 
 content = content.replace("<!-- __PRODUCT_KEY_BLOCK__ -->", key_xml)
+
+# Validate that the rendered XML is well-formed before writing.
+ET.fromstring(content)
 
 with open(xml_path, "w", encoding="utf-8") as fdesc:
     fdesc.write(content)
