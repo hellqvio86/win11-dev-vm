@@ -54,7 +54,8 @@ make fetch-virtio
 ### 3. Set Environment Variables & Create the VM
 
 ```bash
-export DEV_PASSWORD="your-dev-vm-password"
+export DEV_PASSWORD="your-vm-password"
+# export VM_USER="$USER"                                    # defaults to $USER
 # export WIN11_PRODUCT_KEY="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"  # optional
 # export ENABLE_SSH=1 ENABLE_RDP=1 ALLOWED_SUBNET="192.168.122.0/24"
 
