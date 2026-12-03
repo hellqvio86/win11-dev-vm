@@ -24,7 +24,7 @@ if DEV_PASSWORD="" "${REPO_ROOT}/scripts/render-unattend.sh" "$TEST_XML" 2>/dev/
 fi
 pass "render-unattend.sh fails safely on missing DEV_PASSWORD"
 
-TEST_DUMMY_KEY="ABCDE"-"12345"-"FGHIJ"-"67890"-"KLMNO"
+printf -v TEST_DUMMY_KEY '%s-%s-%s-%s-%s' ABCDE 12345 FGHIJ 67890 KLMNO
 OUT="$(DEV_PASSWORD='P@ss<&>"test' WIN11_PRODUCT_KEY="$TEST_DUMMY_KEY" VM_HOSTNAME='win11-test' ENABLE_RDP='0' \
   "${REPO_ROOT}/scripts/render-unattend.sh" "$TEST_XML" 2>&1)"
 if [[ "$OUT" == *"P@ss"* || "$OUT" == *"$TEST_DUMMY_KEY"* ]]; then

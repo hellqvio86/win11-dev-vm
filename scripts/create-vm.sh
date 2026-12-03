@@ -162,8 +162,8 @@ EXTRA_ARGS=(
   --cpu host-passthrough
   --machine q35
   --os-variant win11
-  --boot uefi,loader.secure=yes
-  --tpm backend.type=emulator,backend.version=2.0,model=tpm-tis
+  --boot "uefi,loader.secure=yes"
+  --tpm "backend.type=emulator,backend.version=2.0,model=tpm-tis"
   # SATA (AHCI) is deliberate: Windows 11 WinPE includes native AHCI drivers and avoids 0x80070103 WinPE PnP failures.
   --disk "size=${DISK_GB},bus=${DISK_BUS},discard=unmap,format=qcow2,boot.order=1"
   --disk "path=${WIN11_ISO},device=cdrom,boot.order=2"
@@ -172,8 +172,8 @@ EXTRA_ARGS=(
   --network "network=${VM_NETWORK},model=virtio"
   --graphics spice
   --video "$VIDEO_MODEL"
-  --channel unix,target.type=virtio,name=org.qemu.guest_agent.0
-  --memorybacking source.type=memfd,access.mode=shared
+  --channel "unix,target.type=virtio,name=org.qemu.guest_agent.0"
+  --memorybacking "source.type=memfd,access.mode=shared"
   --print-xml
 )
 
