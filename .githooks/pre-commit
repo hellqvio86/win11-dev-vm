@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+cd "${REPO_ROOT}"
+
+# renovate: datasource=docker depName=trufflesecurity/trufflehog
+TRUFFLEHOG_VERSION="3.99.9"
+# renovate: datasource=docker depName=aquasec/trivy
+TRIVY_VERSION="0.76.2"
+
+echo "=========================================="
+echo "Running pre-commit quality & security gates..."
+echo "=========================================="
+
+echo "--> [1/4] Validating shell scripts & XML..."
+for script in scripts/*.sh .githooks/pre-commit; do
+    if [[ -f "$script" ]]; then
+        bash -n "$script"
+    fi
+done
+python3 -c "import xml.etree.ElementTree as ET; ET.parse('unattend/autounattend.xml')"
+
+echo "--> [2/4] Checking staged/tracked files for Windows product keys..."
+if git grep -nE '[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}' -- ':!.githooks/pre-commit' ':!README.md'; then
+    echo "ERROR: Potential Windows product key detected in tracked files! Pass keys via WIN11_PRODUCT_KEY env var only." >&2
+    exit 1
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "ERROR: docker is required to run TruffleHog and Trivy scans!" >&2
+    exit 1
+fi
+
+echo "--> [3/4] Running TruffleHog secret scan (container)..."
+docker run --rm --security-opt label=disable -v "${REPO_ROOT}:/src:ro" -w /src \
+    "trufflesecurity/trufflehog:${TRUFFLEHOG_VERSION}" git file:///src --only-verified --fail
+
+echo "--> [4/4] Running Trivy filesystem scan (container)..."
+docker run --rm --security-opt label=disable -v "${REPO_ROOT}:/src:ro" -v trivy-cache:/root/.cache -w /src \
+    "aquasec/trivy:${TRIVY_VERSION}" fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 .
+
+echo "=========================================="
+echo "All pre-commit quality & security checks passed!"
+echo "=========================================="

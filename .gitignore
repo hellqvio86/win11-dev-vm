@@ -1,0 +1,10 @@
+# Local runtime artifacts, ISOs, disk images, and OEM ACPI tables (NEVER commit)
+.local/
+*.iso
+*.qcow2
+*.img
+*.raw
+*.fd
+*.bin
+*.log
+.env
