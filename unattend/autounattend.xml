@@ -112,10 +112,10 @@
               <Value>__DEV_PASSWORD__</Value>
               <PlainText>true</PlainText>
             </Password>
-            <Description>Dev account</Description>
-            <DisplayName>dev</DisplayName>
+            <Description>Local administrator account</Description>
+            <DisplayName>__VM_USER__</DisplayName>
             <Group>Administrators</Group>
-            <Name>dev</Name>
+            <Name>__VM_USER__</Name>
           </LocalAccount>
         </LocalAccounts>
       </UserAccounts>
@@ -126,7 +126,7 @@
         </Password>
         <Enabled>true</Enabled>
         <LogonCount>1</LogonCount>
-        <Username>dev</Username>
+        <Username>__VM_USER__</Username>
       </AutoLogon>
       <FirstLogonCommands>
         <SynchronousCommand wcm:action="add">

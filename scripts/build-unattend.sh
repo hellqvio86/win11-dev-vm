@@ -7,6 +7,7 @@ REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
 UNATTEND_ISO="${UNATTEND_ISO:-${REPO_ROOT}/.local/unattend.iso}"
 VM_HOSTNAME="${VM_HOSTNAME:-win11-dev}"
+VM_USER="${VM_USER:-${USER:-admin}}"
 ENABLE_SSH="${ENABLE_SSH:-1}"
 ENABLE_RDP="${ENABLE_RDP:-1}"
 ALLOWED_SUBNET="${ALLOWED_SUBNET:-192.168.122.0/24}"
@@ -38,13 +39,14 @@ if [[ -f "${HOME}/.ssh/id_ed25519.pub" ]]; then
 fi
 
 # Non-secret bootstrap configuration consumed by bootstrap.ps1
-export ENABLE_SSH ENABLE_RDP ALLOWED_SUBNET RUN_WINDOWS_UPDATE REBOOT_AFTER_BOOTSTRAP
+export VM_USER ENABLE_SSH ENABLE_RDP ALLOWED_SUBNET RUN_WINDOWS_UPDATE REBOOT_AFTER_BOOTSTRAP
 python3 - "${STAGING_DIR}/bootstrap-config.json" <<'PYEOF'
 import json
 import os
 import sys
 
 cfg = {
+    "vm_user": os.environ.get("VM_USER", "admin"),
     "enable_ssh": os.environ.get("ENABLE_SSH", "1") == "1",
     "enable_rdp": os.environ.get("ENABLE_RDP", "1") == "1",
     "allowed_subnet": os.environ.get("ALLOWED_SUBNET", "192.168.122.0/24"),
@@ -55,7 +57,7 @@ with open(sys.argv[1], "w", encoding="utf-8") as fdesc:
     json.dump(cfg, fdesc, indent=2)
 PYEOF
 
-VM_HOSTNAME="$VM_HOSTNAME" ENABLE_RDP="$ENABLE_RDP" ENABLE_SSH="$ENABLE_SSH" \
+VM_HOSTNAME="$VM_HOSTNAME" VM_USER="$VM_USER" ENABLE_RDP="$ENABLE_RDP" ENABLE_SSH="$ENABLE_SSH" \
   "${SCRIPT_DIR}/render-unattend.sh" "${STAGING_DIR}/autounattend.xml"
 
 TMP_ISO="${UNATTEND_ISO}.tmp.$$"

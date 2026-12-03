@@ -3,6 +3,7 @@ export DEV_PASSWORD WIN11_PRODUCT_KEY
 
 VM_NAME ?= win11-dev
 VM_HOSTNAME ?= $(VM_NAME)
+VM_USER ?= $(USER)
 VCPUS ?= 8
 RAM_MB ?= 16384
 DISK_GB ?= 100
@@ -91,7 +92,7 @@ fetch-virtio:
 	VIRTIO_ISO="$(VIRTIO_ISO)" ./scripts/fetch-virtio.sh
 
 build-unattend:
-	UNATTEND_ISO="$(UNATTEND_ISO)" VM_HOSTNAME="$(VM_HOSTNAME)" \
+	UNATTEND_ISO="$(UNATTEND_ISO)" VM_HOSTNAME="$(VM_HOSTNAME)" VM_USER="$(VM_USER)" \
 	ENABLE_SSH="$(ENABLE_SSH)" ENABLE_RDP="$(ENABLE_RDP)" ALLOWED_SUBNET="$(ALLOWED_SUBNET)" \
 	RUN_WINDOWS_UPDATE="$(RUN_WINDOWS_UPDATE)" REBOOT_AFTER_BOOTSTRAP="$(REBOOT_AFTER_BOOTSTRAP)" \
 	./scripts/build-unattend.sh
@@ -120,10 +121,10 @@ gui:
 	nohup virt-manager --connect qemu:///system >/dev/null 2>&1 &
 
 rdp:
-	VM_NAME="$(VM_NAME)" VM_IP="$(VM_IP)" ./scripts/vm-connect.sh rdp
+	VM_NAME="$(VM_NAME)" VM_USER="$(VM_USER)" VM_IP="$(VM_IP)" ./scripts/vm-connect.sh rdp
 
 ssh:
-	VM_NAME="$(VM_NAME)" VM_IP="$(VM_IP)" ./scripts/vm-connect.sh ssh
+	VM_NAME="$(VM_NAME)" VM_USER="$(VM_USER)" VM_IP="$(VM_IP)" ./scripts/vm-connect.sh ssh
 
 snapshot-clean:
 	VM_NAME="$(VM_NAME)" FORCE="$(FORCE)" ./scripts/snapshot-vm.sh create "$(SNAPSHOT_NAME)"

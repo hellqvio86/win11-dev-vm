@@ -25,7 +25,7 @@ fi
 pass "render-unattend.sh fails safely on missing DEV_PASSWORD"
 
 printf -v TEST_DUMMY_KEY '%s-%s-%s-%s-%s' ABCDE 12345 FGHIJ 67890 KLMNO
-OUT="$(DEV_PASSWORD='P@ss<&>"test' WIN11_PRODUCT_KEY="$TEST_DUMMY_KEY" VM_HOSTNAME='win11-test' ENABLE_RDP='0' \
+OUT="$(DEV_PASSWORD='P@ss<&>"test' WIN11_PRODUCT_KEY="$TEST_DUMMY_KEY" VM_HOSTNAME='win11-test' VM_USER='olof' ENABLE_RDP='0' \
   "${REPO_ROOT}/scripts/render-unattend.sh" "$TEST_XML" 2>&1)"
 if [[ "$OUT" == *"P@ss"* || "$OUT" == *"$TEST_DUMMY_KEY"* ]]; then
   fail "render-unattend.sh leaked secret to stdout/stderr"
@@ -38,7 +38,10 @@ root = tree.getroot()
 text = open(sys.argv[1], encoding="utf-8").read()
 assert "__DEV_PASSWORD__" not in text
 assert "__VM_HOSTNAME__" not in text
+assert "__VM_USER__" not in text
 assert "win11-test" in text
+assert "<Name>olof</Name>" in text
+assert "<Username>olof</Username>" in text
 assert "<fDenyTSConnections>true</fDenyTSConnections>" in text
 assert os.environ["TEST_DUMMY_KEY"] in text
 PYEOF

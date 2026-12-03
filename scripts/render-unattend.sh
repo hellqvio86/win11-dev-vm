@@ -23,11 +23,17 @@ if [[ ! "$VM_HOSTNAME" =~ ^[A-Za-z0-9-]{1,15}$ ]]; then
   exit 1
 fi
 
+VM_USER="${VM_USER:-${USER:-admin}}"
+if [[ ! "$VM_USER" =~ ^[A-Za-z0-9._-]{1,20}$ ]]; then
+  echo "Error: VM_USER must be 1-20 characters matching [A-Za-z0-9._-] (got: '$VM_USER')." >&2
+  exit 1
+fi
+
 ENABLE_RDP="${ENABLE_RDP:-1}"
 ENABLE_SSH="${ENABLE_SSH:-1}"
 
 # Pass secrets via environment variables (never argv) so ps/proc cannot observe them.
-export UNATTEND_XML VM_HOSTNAME ENABLE_RDP ENABLE_SSH
+export UNATTEND_XML VM_HOSTNAME VM_USER ENABLE_RDP ENABLE_SSH
 python3 - <<'PYEOF'
 import os
 import sys
@@ -38,6 +44,7 @@ xml_path = os.environ["UNATTEND_XML"]
 dev_pw = os.environ.get("DEV_PASSWORD", "")
 win11_key = os.environ.get("WIN11_PRODUCT_KEY", "")
 vm_hostname = os.environ.get("VM_HOSTNAME", "win11-dev")
+vm_user = os.environ.get("VM_USER", "admin")
 enable_rdp = os.environ.get("ENABLE_RDP", "1") == "1"
 
 if not dev_pw:
@@ -49,6 +56,7 @@ with open(xml_path, "r", encoding="utf-8") as fdesc:
 
 content = content.replace("__DEV_PASSWORD__", escape(dev_pw))
 content = content.replace("__VM_HOSTNAME__", escape(vm_hostname))
+content = content.replace("__VM_USER__", escape(vm_user))
 content = content.replace("__DENY_TS_CONNECTIONS__", "false" if enable_rdp else "true")
 
 if win11_key:

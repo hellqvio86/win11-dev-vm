@@ -49,10 +49,11 @@ try {
 
     # Load non-secret bootstrap config from UNATTEND volume if present
     $cfg = [PSCustomObject]@{
-        enable_ssh            = $true
-        enable_rdp            = $true
-        allowed_subnet        = "192.168.122.0/24"
-        run_windows_update    = $true
+        vm_user                = $env:USERNAME
+        enable_ssh             = $true
+        enable_rdp             = $true
+        allowed_subnet         = "192.168.122.0/24"
+        run_windows_update     = $true
         reboot_after_bootstrap = $true
     }
     $unattendDrive = Get-Volume | Where-Object { $_.FileSystemLabel -eq "UNATTEND" } | Select-Object -First 1
@@ -128,11 +129,11 @@ try {
                 Copy-Item $pubKeySrc $adminKeys -Force
                 icacls.exe $adminKeys /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F" | Out-Null
 
-                $userSshDir = "C:\Users\dev\.ssh"
+                $userSshDir = "C:\Users\$($cfg.vm_user)\.ssh"
                 New-Item -ItemType Directory -Path $userSshDir -Force | Out-Null
                 $userKeys = Join-Path $userSshDir "authorized_keys"
                 Copy-Item $pubKeySrc $userKeys -Force
-                icacls.exe $userKeys /inheritance:r /grant "dev:F" /grant "SYSTEM:F" | Out-Null
+                icacls.exe $userKeys /inheritance:r /grant "$($cfg.vm_user):F" /grant "SYSTEM:F" | Out-Null
             }
         }
         $status.phases["ssh"] = "enabled ($($cfg.allowed_subnet))"
@@ -180,7 +181,7 @@ try {
 
     # 5. Developer tooling (uv, Git)
     New-Item -ItemType Directory -Path "C:\dev" -Force | Out-Null
-    if (-not (Get-Command uv -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Users\dev\.local\bin\uv.exe")) {
+    if (-not (Get-Command uv -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Users\$($cfg.vm_user)\.local\bin\uv.exe")) {
         Write-Host "==> Installing uv..."
         irm https://astral.sh/uv/install.ps1 | iex
     }

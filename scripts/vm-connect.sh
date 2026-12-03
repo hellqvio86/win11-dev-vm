@@ -4,7 +4,7 @@ set -euo pipefail
 MODE="${1:?Usage: vm-connect.sh <rdp|ssh|ip>}"
 VM_NAME="${VM_NAME:-win11-dev}"
 LIBVIRT_URI="${LIBVIRT_URI:-qemu:///system}"
-VM_USER="${VM_USER:-dev}"
+VM_USER="${VM_USER:-${USER:-admin}}"
 IP_WAIT_SECONDS="${IP_WAIT_SECONDS:-30}"
 
 resolve_ip() {
